@@ -41,6 +41,7 @@
  */
 .arcade-stage {
   --arcade-col: clamp(17.5rem, min(calc(100dvw - 2rem), calc((100dvh - 16rem) * 752 / 796)), 47.5rem);
+  --arcade-ratio: 752 / 796;
 }
 
 .c4-board {

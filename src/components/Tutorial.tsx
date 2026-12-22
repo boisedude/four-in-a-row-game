@@ -60,7 +60,7 @@ function getSteps(opponent: string): TutorialStep[] {
     },
     {
       title: 'You are red',
-      description: `You play red and ${opponent} plays yellow; the yellow discs carry a star. Red always goes first, which gives you a slight advantage.`,
+      description: `You play red and ${opponent} plays yellow; the yellow discs carry a star. You start the first game; after that you take turns to start, because going first is an advantage.`,
       image: (
         <div className="flex items-center justify-center gap-6">
           <div className="flex flex-col items-center gap-2">

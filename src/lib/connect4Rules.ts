@@ -28,11 +28,12 @@ export function createEmptyBoard(): Board {
  */
 export function createInitialGameState(
   mode: GameMode = 'pvc',
-  difficulty: Difficulty = 'medium'
+  difficulty: Difficulty = 'medium',
+  starter: Player = 1
 ): GameState {
   return {
     board: createEmptyBoard(),
-    currentPlayer: 1,
+    currentPlayer: starter,
     status: 'playing',
     winner: null,
     mode,

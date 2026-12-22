@@ -26,7 +26,7 @@ export function HowToPlayDialog({ open, opponentName, onClose }: HowToPlayDialog
             <h3 className="mb-1.5 text-base font-semibold text-foreground">Rules</h3>
             <ul className="list-disc space-y-1 pl-5">
               <li>The board has 7 columns and 6 rows.</li>
-              <li>You play red and go first. {opponentName} plays yellow, the discs with a star.</li>
+              <li>You play red. {opponentName} plays yellow, the discs with a star. You start the first game, then take turns to start.</li>
               <li>Pick a column to drop a disc. It falls to the lowest empty space.</li>
               <li>Four in a row wins, horizontally, vertically, or diagonally.</li>
               <li>If all 42 spaces fill with no winner, the game is a draw.</li>

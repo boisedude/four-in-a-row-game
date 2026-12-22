@@ -194,8 +194,12 @@ export function Connect4Game() {
   ])
 
   // Play sound on move
+  const soundedCountRef = useRef(gameState.moveHistory.length)
   useEffect(() => {
-    if (gameState.moveHistory.length > 0 && gameState.status === 'playing') {
+    // A resumed game opens with moves already played: no sound for those
+    const isNew = gameState.moveHistory.length !== soundedCountRef.current
+    soundedCountRef.current = gameState.moveHistory.length
+    if (isNew && gameState.moveHistory.length > 0 && gameState.status === 'playing') {
       playSound('discDrop')
     }
   }, [gameState.moveHistory.length, gameState.status, playSound])

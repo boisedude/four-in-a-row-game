@@ -4,19 +4,37 @@
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react'
-import type { GameState, Difficulty, GameMode } from '@/types/connect4.types'
+import type { GameState, Difficulty, GameMode, Move } from '@/types/connect4.types'
 import { createInitialGameState, makeMove, isValidMove } from '@/lib/connect4Rules'
 import { requestAIMove } from '@/lib/aiClient'
 import { AI_MOVE_DELAY_MS } from '@/lib/constants'
+import { clearSavedMoves, nextStarter, resumeSavedMoves, starterOf, syncSavedMoves, type SavedMoves } from '@shared/savedGame'
+
+/** Plays a list of moves from the empty board */
+function replay(difficulty: Difficulty, mode: GameMode, { starter, moves }: SavedMoves<Move>): GameState {
+  let state = createInitialGameState(mode, difficulty, starter)
+  for (const { column } of moves) {
+    if (!isValidMove(state.board, column)) throw new Error('Illegal move in saved game')
+    state = makeMove(state, column)
+  }
+  return state
+}
 
 export function useConnect4Game(initialDifficulty: Difficulty = 'medium') {
-  const [gameState, setGameState] = useState<GameState>(() =>
-    createInitialGameState('pvc', initialDifficulty)
+  const [gameState, setGameState] = useState<GameState>(
+    () =>
+      resumeSavedMoves<Move, GameState>('connect4', initialDifficulty, saved => replay(initialDifficulty, 'pvc', saved)) ??
+      createInitialGameState('pvc', initialDifficulty)
   )
   const aiMoveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const aiMoveScheduledRef = useRef(false)
   // Bumped whenever a pending search must be ignored (new game, undo, effect re-run).
   const aiGenerationRef = useRef(0)
+
+  // Keep an unfinished game so a reload does not lose it
+  useEffect(() => {
+    syncSavedMoves('connect4', gameState)
+  }, [gameState])
 
   // Cleanup on unmount
   useEffect(() => {
@@ -118,9 +136,10 @@ export function useConnect4Game(initialDifficulty: Difficulty = 'medium') {
       aiGenerationRef.current++
 
       const newDifficulty = difficulty ?? gameState.difficulty
-      setGameState(createInitialGameState(mode, newDifficulty))
+      clearSavedMoves('connect4', gameState.difficulty)
+      setGameState(createInitialGameState(mode, newDifficulty, nextStarter({ ...gameState, mode }, newDifficulty)))
     },
-    [gameState.difficulty]
+    [gameState]
   )
 
   const changeDifficulty = useCallback((difficulty: Difficulty) => {
@@ -143,10 +162,8 @@ export function useConnect4Game(initialDifficulty: Difficulty = 'medium') {
     aiGenerationRef.current++
     aiMoveScheduledRef.current = false
     setGameState(prev => {
-      const kept = prev.moveHistory.slice(0, prev.moveHistory.length - undoCount)
-      let state = createInitialGameState(prev.mode, prev.difficulty)
-      for (const move of kept) state = makeMove(state, move.column)
-      return state
+      const moves = prev.moveHistory.slice(0, prev.moveHistory.length - undoCount)
+      return replay(prev.difficulty, prev.mode, { starter: starterOf(prev), moves })
     })
   }, [canUndo, undoCount])
 

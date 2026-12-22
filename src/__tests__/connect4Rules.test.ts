@@ -302,6 +302,21 @@ describe('connect4Rules', () => {
     })
   })
 
+  describe('checkWinner - every winning cell', () => {
+    it('marks all five discs when the gap in X_XXX is filled', () => {
+      const board = createEmptyBoard()
+      for (const col of [1, 2, 3, 4, 5]) board[5][col] = 1
+      expect(checkWinner(board).winningCells).toHaveLength(5)
+    })
+
+    it('marks both lines when one disc completes two', () => {
+      const board = createEmptyBoard()
+      for (const col of [0, 1, 2, 3]) board[5][col] = 1
+      for (const row of [2, 3, 4]) board[row][3] = 1
+      expect(checkWinner(board).winningCells).toHaveLength(7)
+    })
+  })
+
   describe('checkWinner - vertical wins', () => {
     it('should detect vertical win', () => {
       const board = createEmptyBoard()
@@ -738,7 +753,7 @@ describe('connect4Rules', () => {
       expect(checkWinner(newBoard).winner).toBe(1)
     })
 
-    it('should handle game with multiple potential wins (first found wins)', () => {
+    it('should handle game with two lines that share a corner', () => {
       const board = createEmptyBoard()
       // Player 1 has two four-in-a-rows
       board[5][0] = 1
@@ -753,7 +768,7 @@ describe('connect4Rules', () => {
       const result = checkWinner(board)
 
       expect(result.winner).toBe(1)
-      expect(result.winningCells).toHaveLength(4)
+      expect(result.winningCells).toHaveLength(7)
     })
   })
 })

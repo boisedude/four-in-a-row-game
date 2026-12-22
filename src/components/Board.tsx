@@ -86,6 +86,7 @@ interface BoardProps {
   /** Number of moves played; a rise means a disc was just dropped */
   moveCount: number
   onColumnClick: (col: number) => void
+  onColumnFocus?: (col: number) => void
   disabled: boolean
   currentPlayer: Player
   selectedColumn?: number | null
@@ -100,6 +101,7 @@ export const Board = memo(function Board({
   lastMove,
   moveCount,
   onColumnClick,
+  onColumnFocus,
   disabled,
   currentPlayer,
   selectedColumn = null,
@@ -267,6 +269,9 @@ export const Board = memo(function Board({
             tabIndex={playable ? 0 : -1}
             data-playable={playable || undefined}
             aria-label={ariaLabel(col)}
+            onFocus={e => {
+              if (e.currentTarget.matches(':focus-visible')) onColumnFocus?.(col)
+            }}
             onClick={() => {
               if (playable) onColumnClick(col)
             }}

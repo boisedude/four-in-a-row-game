@@ -11,10 +11,9 @@ interface LeaderboardDialogProps {
   open: boolean
   onClose: () => void
   stats: LeaderboardEntry
-  characterName?: string
 }
 
-export function LeaderboardDialog({ open, onClose, stats, characterName = 'Coop' }: LeaderboardDialogProps) {
+export function LeaderboardDialog({ open, onClose, stats }: LeaderboardDialogProps) {
   const winRate = stats.totalGames > 0 ? ((stats.wins / stats.totalGames) * 100).toFixed(1) : '0.0'
 
   return (
@@ -22,7 +21,7 @@ export function LeaderboardDialog({ open, onClose, stats, characterName = 'Coop'
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Your stats</DialogTitle>
-          <DialogDescription>Record against {characterName}.</DialogDescription>
+          <DialogDescription>All your games, against every opponent.</DialogDescription>
         </DialogHeader>
 
         <dl className="divide-y text-sm">

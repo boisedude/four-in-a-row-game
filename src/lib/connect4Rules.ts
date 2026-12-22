@@ -129,44 +129,27 @@ function checkDirection(
 }
 
 /**
- * Checks if there's a winner and returns winning cells
+ * Checks if there's a winner and returns every cell in a winning line: a move
+ * can complete five in a row, or two lines at once.
  */
 export function checkWinner(board: Board): WinResult {
-  // Check all positions for all directions
+  let winner: Player | null = null
+  const cells = new Map<string, { row: number; col: number }>()
+
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLUMNS; col++) {
-      const cell = board[row][col]
-      if (cell === null) continue
-
-      const player = cell as Player
-
-      // Check horizontal (right)
-      const horizontal = checkDirection(board, row, col, 0, 1, player)
-      if (horizontal) {
-        return { winner: player, winningCells: horizontal }
-      }
-
-      // Check vertical (down)
-      const vertical = checkDirection(board, row, col, 1, 0, player)
-      if (vertical) {
-        return { winner: player, winningCells: vertical }
-      }
-
-      // Check diagonal down-right
-      const diagDownRight = checkDirection(board, row, col, 1, 1, player)
-      if (diagDownRight) {
-        return { winner: player, winningCells: diagDownRight }
-      }
-
-      // Check diagonal down-left
-      const diagDownLeft = checkDirection(board, row, col, 1, -1, player)
-      if (diagDownLeft) {
-        return { winner: player, winningCells: diagDownLeft }
+      const player = board[row][col]
+      if (player === null || (winner !== null && player !== winner)) continue
+      for (const [rowDir, colDir] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+        const line = checkDirection(board, row, col, rowDir, colDir, player)
+        if (!line) continue
+        winner = player
+        for (const cell of line) cells.set(`${cell.row},${cell.col}`, cell)
       }
     }
   }
 
-  return { winner: null }
+  return winner === null ? { winner: null } : { winner, winningCells: [...cells.values()] }
 }
 
 /**

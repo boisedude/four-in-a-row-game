@@ -19,7 +19,7 @@ import { useConnect4Game } from '@/hooks/useConnect4Game'
 import { useLeaderboard } from '@/hooks/useLeaderboard'
 import { useGameAudio } from '@/hooks/useGameAudio'
 import { useCharacterSelection } from '@/hooks/useCharacterSelection'
-import { useBentleyStats } from '@/hooks/useBentleyStats'
+import { useOpponentRecord } from '@shared/useOpponentRecord'
 import { requestAIMove } from '@/lib/aiClient'
 import { HINT_TIME_MS } from '@/lib/aiStrategies'
 import { TUTORIAL_SHOW_DELAY_MS, VICTORY_DIALOG_DELAY_MS, ARCADE_URL, STORAGE_KEY_TUTORIAL_COMPLETED } from '@/lib/constants'
@@ -46,7 +46,7 @@ export function Connect4Game() {
   const { stats, recordWin, recordLoss, recordDraw } = useLeaderboard()
   const { isMuted, toggleMute, playSound } = useGameAudio()
   const { character, selectCharacter } = useCharacterSelection(initialCharacter)
-  const bentleyStats = useBentleyStats()
+  const { wins, losses, addResult } = useOpponentRecord('connect4', character.id)
 
   const [showVictoryDialog, setShowVictoryDialog] = useState(false)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
@@ -89,10 +89,22 @@ export function Connect4Game() {
     }
   }, [])
 
+  // Arrow keys carry focus along the columns, so Enter drops where the player is looking
+  const moveToColumn = useCallback(
+    (step: 1 | -1) => {
+      const next = selectedColumn === null ? 3 : (selectedColumn + step + 7) % 7
+      setSelectedColumn(next)
+      document.querySelectorAll<HTMLElement>('.c4-column')[next]?.focus()
+    },
+    [selectedColumn]
+  )
+
   // Keyboard controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't handle if a dialog is open or typing in an input
+      // Leave browser shortcuts such as Ctrl+L alone
+      if (e.ctrlKey || e.metaKey || e.altKey) return
       if (
         showVictoryDialog ||
         showLeaderboard ||
@@ -146,20 +158,16 @@ export function Connect4Game() {
       switch (e.key) {
         case 'ArrowLeft':
           e.preventDefault()
-          setSelectedColumn(prev => {
-            if (prev === null) return 3 // Start in middle
-            return prev > 0 ? prev - 1 : 6 // Wrap around
-          })
+          moveToColumn(-1)
           break
         case 'ArrowRight':
           e.preventDefault()
-          setSelectedColumn(prev => {
-            if (prev === null) return 3 // Start in middle
-            return prev < 6 ? prev + 1 : 0 // Wrap around
-          })
+          moveToColumn(1)
           break
         case 'Enter':
         case ' ':
+          // A focused button, column or menu item answers these keys itself
+          if ((e.target as HTMLElement).closest('button, a, [role^="menu"], [role="listbox"]')) return
           e.preventDefault()
           if (selectedColumn !== null) {
             handlePlayerMove(selectedColumn)
@@ -182,6 +190,7 @@ export function Connect4Game() {
     showTutorial,
     pendingCharacter,
     selectedColumn,
+    moveToColumn,
   ])
 
   // Play sound on move
@@ -208,31 +217,16 @@ export function Connect4Game() {
         if (gameState.winner === 1) {
           playSound('victory')
           recordWin(gameState.moveHistory.length)
-          // Track Bentley stats if playing against Bentley
-          if (character.id === 'bentley') {
-            bentleyStats.recordWin(gameState.moveHistory.length) // Local stats
-          }
+          addResult('win')
         } else {
           playSound('defeat')
           recordLoss()
-          // Track Bentley stats if playing against Bentley
-          if (character.id === 'bentley') {
-            bentleyStats.recordLoss() // Local stats
-          }
+          addResult('loss')
         }
       } else if (gameState.status === 'draw') {
         playSound('draw')
         recordDraw()
-        // Track Bentley stats if playing against Bentley
-        if (character.id === 'bentley') {
-          bentleyStats.recordDraw() // Local stats only (no main site draw tracking yet)
-        }
       }
-
-      // Show dialog after a brief delay
-      setTimeout(() => {
-        setShowVictoryDialog(true)
-      }, VICTORY_DIALOG_DELAY_MS)
     } else {
       // Reset the flag when game is playing (new game started)
       gameEndHandledRef.current = false
@@ -245,9 +239,16 @@ export function Connect4Game() {
     recordWin,
     recordLoss,
     recordDraw,
-    character.id,
-    bentleyStats,
+    addResult,
   ])
+
+  // The result waits a moment so the winning line is seen first. Starting a new
+  // game in that moment cancels it.
+  useEffect(() => {
+    if (gameState.status === 'playing') return
+    const timer = setTimeout(() => setShowVictoryDialog(true), VICTORY_DIALOG_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [gameState.status])
 
   const hintColumn = hint && hint.board === gameState.board ? hint.column : null
   const hintPending = hintBoard !== null && hintBoard === gameState.board
@@ -290,7 +291,7 @@ export function Connect4Game() {
     // Update URL parameter
     const url = new URL(window.location.href)
     url.searchParams.set('character', characterId)
-    window.history.pushState({}, '', url.toString())
+    window.history.replaceState({}, '', url.toString())
   }
 
   const handleCharacterChange = (characterId: CharacterId) => {
@@ -363,7 +364,7 @@ export function Connect4Game() {
       <main className="arcade-stage">
         <div className="arcade-score" aria-live="polite">
           <div>
-            <strong>{stats.wins}</strong>
+            <strong>{wins}</strong>
             You
           </div>
           <div className="arcade-turn" data-active={turnActive}>
@@ -372,7 +373,7 @@ export function Connect4Game() {
           <div className="arcade-player">
             <img className="arcade-avatar" data-character={character.id} src={character.avatar} alt="" />
             <div>
-              <strong>{stats.losses}</strong>
+              <strong>{losses}</strong>
               {opponent}
             </div>
           </div>
@@ -385,6 +386,7 @@ export function Connect4Game() {
             lastMove={gameState.lastMove}
             moveCount={gameState.moveHistory.length}
             onColumnClick={handlePlayerMove}
+            onColumnFocus={setSelectedColumn}
             disabled={gameState.status !== 'playing' || gameState.currentPlayer === 2}
             gameOver={gameState.status !== 'playing'}
             currentPlayer={gameState.currentPlayer}
@@ -437,7 +439,6 @@ export function Connect4Game() {
         open={showLeaderboard}
         onClose={() => setShowLeaderboard(false)}
         stats={stats}
-        characterName={character.name}
       />
 
       {/* How to Play Dialog */}
